@@ -39,6 +39,17 @@ public static class Theme
             DwmSetWindowAttribute(f.Handle, 19, ref on, sizeof(int));
     }
 
+    /// <summary>Denetimin arkasındaki gerçek zemin rengi (kart içindeyse kart rengi).</summary>
+    public static Color ParentBack(Control c)
+    {
+        for (var p = c.Parent; p != null; p = p.Parent)
+        {
+            if (p is Card) return Card;
+            if (p.BackColor.A == 255) return p.BackColor;
+        }
+        return Back;
+    }
+
     public static void DarkScroll(Control c) => SetWindowTheme(c.Handle, "DarkMode_Explorer", null);
 
     public static GraphicsPath Round(Rectangle r, int radius)

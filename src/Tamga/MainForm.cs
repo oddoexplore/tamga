@@ -27,13 +27,13 @@ public class MainForm : Form
 
     // sunucu sayfası
     private readonly Card _cardServer = new();
-    private readonly ComboBox _cmbServer = new() { Font = Theme.Font(10.5f), DropDownStyle = ComboBoxStyle.DropDown };
+    private readonly DarkCombo _cmbServer = new() { Font = Theme.Font(10.5f) };
     private readonly RoundButton _btnScan = new() { Text = "Ağı tara" };
-    private readonly RadioButton _rbWin = new() { Text = "Windows kimlik doğrulaması", AutoSize = true, Checked = true, Font = Theme.Font(10f) };
-    private readonly RadioButton _rbSql = new() { Text = "SQL kullanıcısı", AutoSize = true, Font = Theme.Font(10f) };
+    private readonly DarkRadio _rbWin = new() { Text = "Windows kimlik doğrulaması", AutoSize = true, Checked = true, Font = Theme.Font(10f) };
+    private readonly DarkRadio _rbSql = new() { Text = "SQL kullanıcısı", AutoSize = true, Font = Theme.Font(10f) };
     private readonly TextBox _txtUser = new() { Font = Theme.Font(10.5f), Enabled = false };
     private readonly TextBox _txtPass = new() { Font = Theme.Font(10.5f), UseSystemPasswordChar = true, Enabled = false };
-    private readonly CheckBox _chkRemember = new() { Text = "Bu sunucuyu hatırla", AutoSize = true, Checked = true, Font = Theme.Font(10f) };
+    private readonly DarkCheck _chkRemember = new() { Text = "Bu sunucuyu hatırla", AutoSize = true, Checked = true, Font = Theme.Font(10f) };
     private readonly RoundButton _btnForget = new() { Text = "Kayıtlıyı sil" };
     private readonly RoundButton _btnConnect = new() { Text = "Bağlan", Kind = ButtonKind.Primary };
     private readonly Label _lblStatus = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Font(10f) };
@@ -42,8 +42,9 @@ public class MainForm : Form
     private readonly Card _cardBFolder = new();
     private readonly Card _cardBList = new();
     private readonly TextBox _txtBackupFolder = new() { Font = Theme.Font(10.5f), Dock = DockStyle.Fill };
-    private readonly CheckBox _chkCompress = new() { Text = "Sıkıştır", AutoSize = true, Checked = true, Font = Theme.Font(10f) };
-    private readonly DarkCheckList _lstDbs = new() { Dock = DockStyle.Fill };
+    private readonly DarkCheck _chkCompress = new() { Text = "Sıkıştır", AutoSize = true, Checked = true, Font = Theme.Font(10f) };
+    private readonly DarkList _lstDbs = new() { Dock = DockStyle.Fill };
+    private readonly HashSet<string> _checked = new(StringComparer.OrdinalIgnoreCase);
     private readonly TextBox _txtSearch = new() { Width = 190, Font = Theme.Font(10f), PlaceholderText = "Ara..." };
     private readonly Label _lblDbCount = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Font(9.5f) };
     private readonly RunCard _runBackup = new("Yedeklemeyi başlat");
@@ -52,7 +53,7 @@ public class MainForm : Form
     private readonly Card _cardRFolder = new();
     private readonly Card _cardRList = new();
     private readonly TextBox _txtRestoreFolder = new() { Font = Theme.Font(10.5f), Dock = DockStyle.Fill };
-    private readonly DarkListView _lvBackups = new() { Dock = DockStyle.Fill };
+    private readonly DarkList _lvBackups = new() { Dock = DockStyle.Fill, Headers = new[] { "Veritabanı", "En yeni yedek", "Boyut", "Dosya" }, ColumnWidths = new[] { 230, 170, 90 } };
     private readonly TextBox _txtTarget = new() { Width = 260, Font = Theme.Font(10.5f), Enabled = false };
     private readonly Label _lblBackupCount = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Font(9.5f) };
     private readonly RunCard _runRestore = new("Seçilenleri geri yükle");
@@ -188,7 +189,7 @@ public class MainForm : Form
         below.Controls.Add(_chkCompress);
         below.Controls.Add(new Label
         {
-            Text = "Klasör SQL Server'ın bulunduğu bilgisayarın diskinde olmalı (uzak sunucuda \\\\sunucu\\paylasim gibi bir yol).",
+            Text = "Klasör SQL Server'ın bulunduğu bilgisayarın diskinde olmalı.",
             AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(18, 3, 0, 0), BackColor = Color.Transparent, Font = Theme.Font(9f),
         });
         _cardBFolder.Dock = DockStyle.Top; _cardBFolder.Height = 138;
@@ -197,10 +198,17 @@ public class MainForm : Form
         // veritabanı listesi
         var btnAll = new RoundButton { Text = "Tümünü seç" };
         var btnNone = new RoundButton { Text = "Temizle", Margin = new Padding(0) };
-        btnAll.Click += (_, _) => { foreach (string d in _lstDbs.Items) _lstDbs.CheckedSet.Add(d); _lstDbs.Invalidate(); UpdateDbCount(); };
-        btnNone.Click += (_, _) => { _lstDbs.CheckedSet.Clear(); _lstDbs.Invalidate(); UpdateDbCount(); };
+        btnAll.Click += (_, _) => _lstDbs.CheckAll(true);   // görünen (filtrelenmiş) satırları işaretler
+        btnNone.Click += (_, _) => { _checked.Clear(); _lstDbs.CheckAll(false); };
         _txtSearch.TextChanged += (_, _) => RefillDbs();
-        _lstDbs.CheckedChanged += (_, _) => UpdateDbCount();
+        _lstDbs.CheckedChanged += (_, _) =>
+        {
+            foreach (var row in _lstDbs.Rows)
+            {
+                if (row.Checked) _checked.Add(row.Cells[0]); else _checked.Remove(row.Cells[0]);
+            }
+            UpdateDbCount();
+        };
 
         var head = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.Transparent };
         var title = new Label { Text = "Veritabanları", AutoSize = true, Location = new Point(0, 2), Font = Theme.Semibold(12f), ForeColor = Theme.Text, BackColor = Color.Transparent };
@@ -217,7 +225,7 @@ public class MainForm : Form
         _cardBList.Controls.Add(Gap(8));
         _cardBList.Controls.Add(head);
 
-        _runBackup.Dock = DockStyle.Bottom; _runBackup.Height = 270;
+        _runBackup.Dock = DockStyle.Bottom; _runBackup.Height = RunCard.PreferredHeight;
         // Dock sırası: Fill önce; sonra alt, sonra üst (alttan üste)
         page.Controls.Add(_cardBList);
         page.Controls.Add(Gap(12, DockStyle.Bottom));
@@ -243,16 +251,7 @@ public class MainForm : Form
         _cardRFolder.Dock = DockStyle.Top; _cardRFolder.Height = 112;
         _cardRFolder.Controls.Add(FolderRow(_txtRestoreFolder, buttons, "YEDEK KLASÖRÜ", null));
 
-        _lvBackups.Columns.Add("Veritabanı", 230);
-        _lvBackups.Columns.Add("En yeni yedek", 170);
-        _lvBackups.Columns.Add("Boyut", 90);
-        _lvBackups.Columns.Add("Dosya", 400);
-        _lvBackups.SizeChanged += (_, _) =>
-        {
-            var others = _lvBackups.Columns.Cast<ColumnHeader>().Take(3).Sum(c => c.Width);
-            _lvBackups.Columns[3].Width = Math.Max(200, _lvBackups.ClientSize.Width - others);
-        };
-        _lvBackups.ItemChecked += (_, _) => UpdateTargetBox();
+        _lvBackups.CheckedChanged += (_, _) => UpdateTargetBox();
 
         var head = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.Transparent };
         head.Controls.Add(new Label { Text = "Bulunan yedekler", AutoSize = true, Location = new Point(0, 2), Font = Theme.Semibold(12f), ForeColor = Theme.Text, BackColor = Color.Transparent });
@@ -273,7 +272,7 @@ public class MainForm : Form
         _cardRList.Controls.Add(Gap(8));
         _cardRList.Controls.Add(head);
 
-        _runRestore.Dock = DockStyle.Bottom; _runRestore.Height = 270;
+        _runRestore.Dock = DockStyle.Bottom; _runRestore.Height = RunCard.PreferredHeight;
         page.Controls.Add(_cardRList);
         page.Controls.Add(Gap(12, DockStyle.Bottom));
         page.Controls.Add(_runRestore);
@@ -386,10 +385,10 @@ public class MainForm : Form
             _svc = svc;
             _serverName = server;
             _allDbs = dbs;
-            _lstDbs.CheckedSet.Clear();
+            _checked.Clear();
             _txtSearch.Clear();
             RefillDbs();
-            _lvBackups.Items.Clear();
+            _lvBackups.Clear();
             _lblBackupCount.Text = "Henüz klasör taranmadı";
 
             var canCompress = await svc.SupportsCompressionAsync();
@@ -440,23 +439,21 @@ public class MainForm : Form
     private void RefillDbs()
     {
         var q = _txtSearch.Text.Trim();
-        _lstDbs.BeginUpdate();
-        _lstDbs.Items.Clear();
-        foreach (var d in _allDbs)
-            if (q.Length == 0 || d.Contains(q, StringComparison.OrdinalIgnoreCase)) _lstDbs.Items.Add(d);
-        _lstDbs.EndUpdate();
+        _lstDbs.SetRows(_allDbs
+            .Where(d => q.Length == 0 || d.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Select(d => new ListRow(new[] { d }, d, _checked.Contains(d))));
         UpdateDbCount();
     }
 
     private void UpdateDbCount() =>
-        _lblDbCount.Text = $"{_lstDbs.CheckedSet.Count} seçili  ·  {_allDbs.Count} veritabanı" + (_lstDbs.Items.Count != _allDbs.Count ? $"  ·  {_lstDbs.Items.Count} gösteriliyor" : "");
+        _lblDbCount.Text = $"{_checked.Count} seçili  ·  {_allDbs.Count} veritabanı" + (_lstDbs.Rows.Count != _allDbs.Count ? $"  ·  {_lstDbs.Rows.Count} gösteriliyor" : "");
 
     // ---------------------------------------------------------------- yedekleme
 
     private async Task BackupAsync()
     {
         if (_svc == null) return;
-        var dbs = _allDbs.Where(_lstDbs.CheckedSet.Contains).ToList();
+        var dbs = _allDbs.Where(_checked.Contains).ToList();
         var folder = _txtBackupFolder.Text.Trim();
         if (dbs.Count == 0) { Dialogs.Info(this, "En az bir veritabanı işaretleyin.", "Seçim yok"); return; }
         if (folder.Length == 0) { Dialogs.Info(this, "Yedek klasörünü girin veya seçin.", "Klasör yok"); return; }
@@ -547,7 +544,8 @@ public class MainForm : Form
 
     private void ScanBackups()
     {
-        _lvBackups.Items.Clear();
+        _lvBackups.Clear();
+        UpdateTargetBox();
         var folder = _txtRestoreFolder.Text.Trim();
         if (!Directory.Exists(folder))
         {
@@ -555,28 +553,23 @@ public class MainForm : Form
             return;
         }
         var found = BackupScanner.FindLatestPerDatabase(folder);
-        foreach (var f in found)
-        {
-            var it = new ListViewItem(f.Database) { Tag = f };
-            it.SubItems.Add(f.Timestamp.ToString("dd.MM.yyyy HH:mm:ss"));
-            it.SubItems.Add(Size(f.Size));
-            it.SubItems.Add(f.Path);
-            _lvBackups.Items.Add(it);
-        }
+        _lvBackups.SetRows(found.Select(f => new ListRow(
+            new[] { f.Database, f.Timestamp.ToString("dd.MM.yyyy HH:mm:ss"), Size(f.Size), f.Path }, f)));
+        UpdateTargetBox();
         _lblBackupCount.Text = found.Count == 0 ? "Bu klasörde Tamga yedeği bulunamadı" : $"{found.Count} veritabanı için en yeni yedek bulundu";
     }
 
     private void UpdateTargetBox()
     {
-        var checkedItems = _lvBackups.CheckedItems.Cast<ListViewItem>().ToList();
+        var checkedItems = _lvBackups.CheckedRows.ToList();
         _txtTarget.Enabled = checkedItems.Count == 1;
-        _txtTarget.Text = checkedItems.Count == 1 ? checkedItems[0].Text : "";
+        _txtTarget.Text = checkedItems.Count == 1 ? checkedItems[0].Cells[0] : "";
     }
 
     private async Task RestoreAsync()
     {
         if (_svc == null) return;
-        var items = _lvBackups.CheckedItems.Cast<ListViewItem>().Select(i => (BackupFile)i.Tag!).ToList();
+        var items = _lvBackups.CheckedRows.Select(i => (BackupFile)i.Tag!).ToList();
         if (items.Count == 0) { Dialogs.Info(this, "Geri yüklenecek yedekleri işaretleyin.", "Seçim yok"); return; }
 
         var plan = items.Select(f => (Target: f.Database, File: f)).ToList();

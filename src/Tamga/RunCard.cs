@@ -5,27 +5,26 @@ namespace Tamga;
 /// <summary>İşlem kartı: başlat/iptal düğmeleri, iki ilerleme çubuğu (güncel + genel), geçen süre ve günlük.</summary>
 public sealed class RunCard : Card
 {
+    public const int PreferredHeight = 214;
+
     public RoundButton StartButton { get; }
     public RoundButton CancelButton { get; }
     private readonly Label _elapsed = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), Anchor = AnchorStyles.Right };
-    private readonly Label _cur = new() { Dock = DockStyle.Top, Height = 24, ForeColor = Theme.Text, Font = Theme.Font(10f, FontStyle.Bold), Text = "Hazır" };
-    private readonly Label _all = new() { Dock = DockStyle.Top, Height = 24, ForeColor = Theme.Muted, Font = Theme.Font(9.5f), Text = "Genel ilerleme" };
+    private readonly Label _cur = new() { Dock = DockStyle.Top, Height = 22, ForeColor = Theme.Text, Font = Theme.Font(9.5f, FontStyle.Bold), Text = "Hazır" };
+    private readonly Label _all = new() { Dock = DockStyle.Top, Height = 22, ForeColor = Theme.Muted, Font = Theme.Font(9f), Text = "Genel ilerleme" };
     private readonly DarkProgress _pbCur = new() { Dock = DockStyle.Top };
     private readonly DarkProgress _pbAll = new() { Dock = DockStyle.Top };
-    private readonly TextBox _log = new()
-    {
-        Tag = "keep", Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None,
-        Font = new Font("Consolas", 9f), BackColor = Color.FromArgb(24, 25, 31), ForeColor = Color.FromArgb(190, 195, 205),
-    };
+    private readonly LogBox _log = new() { Dock = DockStyle.Fill };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 500 };
     private readonly Stopwatch _watch = new();
 
     public RunCard(string startText)
     {
+        Padding = new Padding(16, 12, 16, 12);
         StartButton = new RoundButton { Text = startText, Kind = ButtonKind.Primary };
         CancelButton = new RoundButton { Text = "İptal", Enabled = false };
 
-        var top = new TableLayoutPanel { Dock = DockStyle.Top, Height = 46, ColumnCount = 3, RowCount = 1 };
+        var top = new TableLayoutPanel { Dock = DockStyle.Top, Height = 42, ColumnCount = 3, RowCount = 1 };
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -34,20 +33,21 @@ public sealed class RunCard : Card
         top.Controls.Add(_elapsed, 2, 0);
         _elapsed.Anchor = AnchorStyles.Right;
 
-        var logHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 6, 4, 6), BackColor = Color.FromArgb(24, 25, 31) };
+        var logHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10, 6, 2, 6), BackColor = Color.FromArgb(24, 25, 31) };
+        _log.Bar.Dock = DockStyle.Right;
         logHost.Controls.Add(_log);
+        logHost.Controls.Add(_log.Bar);
 
         // Dock sırası: Fill önce, Top olanlar alttan üste eklenir
         Controls.Add(logHost);
-        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Color.Transparent });
+        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent });
         Controls.Add(_pbAll);
         Controls.Add(_all);
-        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 8, BackColor = Color.Transparent });
+        Controls.Add(new Panel { Dock = DockStyle.Top, Height = 6, BackColor = Color.Transparent });
         Controls.Add(_pbCur);
         Controls.Add(_cur);
         Controls.Add(top);
 
-        _log.HandleCreated += (_, _) => Theme.DarkScroll(_log);
         _timer.Tick += (_, _) => ShowElapsed();
         ShowElapsed();
     }
@@ -86,10 +86,7 @@ public sealed class RunCard : Card
 
     public void SetOverall(int done, int total) => _pbAll.Value = done * 100 / Math.Max(1, total);
 
-    public void Log(string msg)
-    {
-        _log.AppendText($"[{DateTime.Now:HH:mm:ss}] {msg}{Environment.NewLine}");
-    }
+    public void Log(string msg) => _log.AppendLine($"[{DateTime.Now:HH:mm:ss}] {msg}");
 
     private void ShowElapsed()
     {
