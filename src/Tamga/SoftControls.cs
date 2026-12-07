@@ -545,7 +545,13 @@ public sealed class DarkCombo : Control
             drop.Close();
             if (i >= 0) SelectedIndex = i;
         };
-        drop.Closed += (_, _) => { _closedAt = Environment.TickCount64; Invalidate(); drop.Dispose(); };
+        drop.Closed += (_, _) =>
+        {
+            _closedAt = Environment.TickCount64;
+            _drop = null;   // Paint artık yok edilmiş açılır pencereye dokunmasın
+            Invalidate();
+            BeginInvoke(() => drop.Dispose());   // kapanma bitmeden yok etme
+        };
         _drop = drop;
         drop.Show(this, new Point(0, Height + 2));
         Invalidate();
